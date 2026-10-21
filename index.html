@@ -1961,6 +1961,7 @@
               <th>Consulente Assegnato</th>
               <th>Stato</th>
               <th>Fase Cliente</th>
+              <th>Settore</th>
               <th>Ultimo Contatto</th>
               <th>Da Ricontattare</th>
               <th>Esiti</th>
@@ -2075,6 +2076,12 @@
         </select>
       </div>
       <div class="filter-group">
+        <label class="filter-label">Settore</label>
+        <select class="filter-select" id="dbFiltroSettore" onchange="renderDatabase()">
+          <option value="">Tutti</option>
+        </select>
+      </div>
+      <div class="filter-group">
         <label class="filter-label">Solo attivi</label>
         <label class="check-attivo-label" style="margin-top:4px; padding:8px 0;">
           <input type="checkbox" id="dbFiltroClientiAttivi" onchange="renderDatabase()">
@@ -2112,6 +2119,7 @@
               <th>Consulente Assegnato</th>
               <th>Stato</th>
               <th>Fase Cliente</th>
+              <th>Settore</th>
               <th>Ultimo Contatto</th>
               <th>Da Ricontattare</th>
               <th>Esiti</th>
@@ -2522,6 +2530,33 @@
       <button class="btn btn-primary" onclick="salvaPassword()">Cambia password</button>
     </div>
 
+    <!-- ===== REPORT AGGIORNAMENTI VIA EMAIL (solo Super Admin) ===== -->
+    <div class="card" id="cardReportEmail">
+      <div class="settings-label" style="margin-bottom:6px;">Report aggiornamenti via email</div>
+      <div class="settings-hint" style="margin-top:0; margin-bottom:16px;">
+        Con il pulsante <b>📧 Invia report</b> parte una mail con, per ogni consulente, i contatti gestiti (Clienti Fermi e Business Club):
+        cambi di stato, fase e settore, esiti scritti e ultimo contatto. Ogni report contiene <b>solo le novità</b> rispetto a quello precedente.
+      </div>
+      <div class="settings-label" style="margin-bottom:8px;">Destinatari</div>
+      <div id="listaDestinatariReport" style="display:flex;flex-wrap:wrap;gap:8px;min-height:36px;margin-bottom:12px;align-items:center;"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:20px;">
+        <div class="settings-field" style="margin:0;flex:1;min-width:220px;">
+          <label class="settings-label">Aggiungi indirizzo</label>
+          <input type="email" class="settings-input" id="nuovoDestinatarioReport" placeholder="nome@osmpartnerbologna.it" onkeydown="if(event.key==='Enter')aggiungiDestinatarioReport()">
+        </div>
+        <button class="btn btn-primary" style="height:40px;white-space:nowrap;" onclick="aggiungiDestinatarioReport()">+ Aggiungi</button>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
+        <div class="settings-field" style="margin:0;flex:1;min-width:220px;">
+          <label class="settings-label">Codice dello script Google (da impostare una sola volta)</label>
+          <input type="password" class="settings-input" id="codiceReportInput" placeholder="Incolla il codice ricevuto" autocomplete="off">
+        </div>
+        <button class="btn btn-outline" style="height:40px;white-space:nowrap;" onclick="salvaCodiceReport()">Salva codice</button>
+      </div>
+      <div class="settings-hint" id="infoUltimoReport" style="margin-bottom:12px;"></div>
+      <button class="btn btn-primary" onclick="inviaReportAggiornamenti(this)">📧 Invia report ora</button>
+    </div>
+
     <!-- ===== GESTIONE STATI E FASI (solo Super Admin) ===== -->
     <div class="card" id="cardListeDinamiche">
       <div class="settings-label" style="margin-bottom:6px;">Gestione Stati e Fasi</div>
@@ -2560,6 +2595,22 @@
             <input type="text" class="settings-input" id="nuovaFaseCfInput" placeholder="Es. In follow-up">
           </div>
           <button class="btn btn-primary" style="height:40px;white-space:nowrap;" onclick="aggiungiFaseDinamica('cf')">+ Aggiungi</button>
+        </div>
+      </div>
+
+      <!-- Sezione Settori (comune a CF, BBC e Soci BBC) -->
+      <div style="margin-bottom:28px; padding-top:20px; border-top:1px solid var(--card-border);">
+        <div class="settings-label" style="margin-bottom:4px; color:var(--fucsia-dark);">Settore — CF e BBC</div>
+        <div class="settings-hint" style="margin-top:0; margin-bottom:10px;">
+          Voci del menu "Settore" che il consulente compila dopo aver chiamato il contatto. Valgono sia per i Clienti Fermi sia per il Business Club.
+        </div>
+        <div id="listaDinamicaSettori" style="display:flex;flex-wrap:wrap;gap:8px;min-height:36px;margin-bottom:14px;align-items:center;"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+          <div class="settings-field" style="margin:0;flex:1;min-width:180px;">
+            <label class="settings-label">Nuovo settore</label>
+            <input type="text" class="settings-input" id="nuovoSettoreInput" placeholder="Es. Commercio al dettaglio" onkeydown="if(event.key==='Enter')aggiungiSettore()">
+          </div>
+          <button class="btn btn-primary" style="height:40px;white-space:nowrap;" onclick="aggiungiSettore()">+ Aggiungi</button>
         </div>
       </div>
 
@@ -2608,6 +2659,7 @@
       </div>
     </div>
     <div class="riassunto-print-btn-wrap">
+      <button class="btn btn-primary" id="btnInviaReportRiassunto" style="display:none;" onclick="inviaReportAggiornamenti(this)" title="Invia per email gli aggiornamenti dall'ultimo report">📧 Invia report</button>
       <button class="btn btn-outline" onclick="apriChiudiTuttoRiassunto(true)">▸ Chiudi tutti</button>
       <button class="btn btn-outline" onclick="apriChiudiTuttoRiassunto(false)">▾ Apri tutti</button>
       <button class="btn btn-outline" onclick="window.print()">🖨️ Stampa Riassunto</button>
@@ -2847,6 +2899,9 @@ let STATI_PARTECIPANTE_BBC = STATI_PARTECIPANTE_BBC_SEED.slice();
 let STATI_VALIDI = STATI_VALIDI_SEED.slice();
 /* Fase Cliente CF — caricata da Firestore */
 let FASI_VALIDE = FASI_VALIDE_SEED.slice();
+/* Settore di appartenenza del contatto (CF, BBC e Soci BBC): lista unica, ampliabile dalle Impostazioni */
+const SETTORI_SEED = ["Restaurant", "Beauty", "Edilizia", "Libero Professionista", "Legali e Consulenze", "Impiantistica", "Agenzia di Marketing"];
+let SETTORI = SETTORI_SEED.slice();
 /* Fase Cliente BBC = CF + fasi extra BBC — ricostruita da Firestore */
 let FASI_VALIDE_BBC = [...FASI_VALIDE_SEED, ...FASI_VALIDE_BBC_EXTRA_SEED];
 
@@ -2931,6 +2986,21 @@ let eventiLogCache = [];
 let organigrammaData = []; // array di { id, nome, ruolo, parentId }
 let orgEditingId    = null; // ID nodo in modifica; null = modalità aggiungi
 
+/* ===================== REPORT AGGIORNAMENTI VIA EMAIL =====================
+   Ogni modifica a Stato/Fase/Settore/date/consulente e ogni esito scritto (CF, BBC, Soci BBC)
+   viene annotato in "registro-report". Il pulsante "Invia report" spedisce solo le voci
+   successive all'invio precedente (reportUltimoInvioMs nel documento principale).
+   La mail parte dallo script Google di l.gorgo@ (stesso script delle iscrizioni del sito Business Club),
+   che accetta solo richieste con il codice segreto salvato in Impostazioni. */
+const CF_REPORT_LOG = () => db.collection('portali').doc('clienti-fermi').collection('registro-report');
+const REPORT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxQw-IEkM-berinbbTEpFcDNUGgFJjBmz9hSwO3oR1lqHfFL6azs-MxEbrFkCFypqin/exec';
+const REPORT_DESTINATARI_SEED = ['l.gorgo@osmpartnerbologna.it', 'c.gorgo@osmpartnerbologna.it', 'c.partipilo@osmpartnerbologna.it'];
+const REPORT_CAMPI = { stato: 'Stato', faseCliente: 'Fase cliente', settore: 'Settore', ultimoContatto: 'Ultimo contatto',
+                       dataRicontatto: 'Da ricontattare', consulente: 'Consulente assegnato', clienteAttivo: 'Cliente attivo' };
+let REPORT_DESTINATARI = REPORT_DESTINATARI_SEED.slice();
+let REPORT_ULTIMO_INVIO_MS = 0;
+let REPORT_CODICE = '';
+
 /* ===================== BBC — Bologna Business Club ===================== */
 const CF_BBC_CLIENTI    = () => db.collection('portali').doc('clienti-fermi').collection('bbc-clienti');
 const CF_BBC_EVENTI_LIST = () => db.collection('portali').doc('clienti-fermi').collection('bbc-eventi');
@@ -3003,6 +3073,7 @@ async function loadFromFirestore() {
         superadminPassword: localStorage.getItem('cf_superadmin_password') || SUPERADMIN_PASSWORD_DEFAULT,
         statiValidi:            STATI_VALIDI_SEED.slice(),
         fasiValide:             FASI_VALIDE_SEED.slice(),
+        settori:                SETTORI_SEED.slice(),
         fasiValideBbcExtra:     FASI_VALIDE_BBC_EXTRA_SEED.slice(),
         coloriStato:            Object.assign({}, COLORI_STATO_SEED),
         statiPartecipanteBbc:   STATI_PARTECIPANTE_BBC_SEED.slice()
@@ -3061,6 +3132,24 @@ async function loadFromFirestore() {
           fasiValideBbcExtra: _fasiExtra,
           coloriStato:        COLORI_STATO
         }).catch(e => console.warn('[CF] Seed liste dinamiche:', e));
+      }
+
+      /* Report aggiornamenti: destinatari, data ultimo invio, codice per lo script Google */
+      REPORT_DESTINATARI = Array.isArray(data.reportDestinatari) ? data.reportDestinatari : REPORT_DESTINATARI_SEED.slice();
+      REPORT_ULTIMO_INVIO_MS = Number(data.reportUltimoInvioMs) || 0;
+      REPORT_CODICE = data.reportCodice || '';
+      cfState.reportUltimoInvio = data.reportUltimoInvio || null;
+      if (!Array.isArray(data.reportDestinatari)) {
+        CF_DOC_PATH().update({ reportDestinatari: REPORT_DESTINATARI })
+          .catch(e => console.warn('[CF] Seed destinatari report:', e));
+      }
+
+      /* Carica (o inizializza) la lista Settori */
+      const _settoriCaricati = Array.isArray(data.settori);
+      SETTORI = _settoriCaricati ? data.settori : SETTORI_SEED.slice();
+      if (!_settoriCaricati) {
+        CF_DOC_PATH().update({ settori: SETTORI })
+          .catch(e => console.warn('[CF] Seed settori:', e));
       }
 
       /* Carica (o inizializza) gli stati partecipanti BBC */
@@ -3871,6 +3960,8 @@ function creaRigaHtml(c, mostraAzioni) {
     opzFase.push(`<option value="${escapeHtml(c.faseCliente)}" selected>${escapeHtml(c.faseCliente)}</option>`);
   }
 
+  const opzSettore = opzioniSettoreHtml(c.settore);
+
   const checkAttivo = `<label class="check-attivo-label">
       <input type="checkbox" ${c.clienteAttivo ? 'checked' : ''} onchange="aggiornaCampoRiga('${escapeJs(c._key)}','clienteAttivo',this.checked)">
       Cliente attivo
@@ -3899,6 +3990,7 @@ function creaRigaHtml(c, mostraAzioni) {
       <td>${celleConsulente}</td>
       <td><select class="td-select ${statoClass}" onchange="aggiornaCampoRiga('${escapeJs(c._key)}','stato', this.value)">${opzStato.join('')}</select></td>
       <td><select class="td-select ${faseClass}" onchange="aggiornaCampoRiga('${escapeJs(c._key)}','faseCliente', this.value)">${opzFase.join('')}</select>${checkAttivo}</td>
+      <td><select class="td-select" onchange="aggiornaCampoRiga('${escapeJs(c._key)}','settore', this.value)">${opzSettore}</select></td>
       <td><input type="text" class="td-date-input" placeholder="gg/mm/aaaa" inputmode="numeric" maxlength="10" value="${escapeHtml(formattaDataItaliana(c.ultimoContatto) || '')}" oninput="mascheraDataInput(this)" onchange="salvaDataContatto(this,'${escapeJs(c._key)}')"></td>
       <td><input type="text" class="td-date-input ${classeRicontatto(c.dataRicontatto)}" title="${escapeHtml(titoloRicontatto(c.dataRicontatto))}" placeholder="gg/mm/aaaa" inputmode="numeric" maxlength="10" value="${escapeHtml(formattaDataItaliana(c.dataRicontatto) || '')}" oninput="mascheraDataInput(this)" onchange="salvaDataRicontatto(this,'${escapeJs(c._key)}')"></td>
       <td><button class="btn-esiti" id="esiti-btn-${hid}" onclick="toggleEsitiPanel('${escapeJs(c._key)}')">${nEsiti > 0 ? 'Esiti (' + nEsiti + ')' : 'Esiti'}</button></td>
@@ -3918,7 +4010,7 @@ function creaRigaHtml(c, mostraAzioni) {
       </td>` : ''}
     </tr>
     <tr id="esiti-row-${hid}" style="display:none;">
-      <td colspan="${mostraAzioni ? (14 + (puoVedereCampiMarketing() ? 2 : 0)) : 13}" class="esiti-panel-td">
+      <td colspan="${mostraAzioni ? (15 + (puoVedereCampiMarketing() ? 2 : 0)) : 14}" class="esiti-panel-td">
         <div class="esiti-panel">
           <div>
             <div class="esiti-panel-label">Storico esiti</div>
@@ -3949,6 +4041,16 @@ function creaRigaHtml(c, mostraAzioni) {
    Stato, Fase Cliente, Ultimo Contatto ed Esiti sono interattivi per chi può modificare
    (proprietario consulente o superadmin/direzione), sola lettura per gli altri.
    Provincia e Comune rimangono "—" (i Soci non hanno questi campi in anagrafica). */
+/* Opzioni del menu Settore; un valore non più in elenco resta visibile invece di "—" */
+function opzioniSettoreHtml(valore) {
+  const opz = ['<option value="">—</option>'].concat(
+    SETTORI.map(s => '<option value="' + escapeHtml(s) + '"' + (valore === s ? ' selected' : '') + '>' + escapeHtml(s) + '</option>'));
+  if (valore && !SETTORI.includes(valore)) {
+    opz.push('<option value="' + escapeHtml(valore) + '" selected>' + escapeHtml(valore) + '</option>');
+  }
+  return opz.join('');
+}
+
 function creaRigaSocioHtml(s) {
   /* Calcolo permesso di modifica: stessa logica usata in renderBbcSoci */
   const isMarketing  = sessione && sessione.ruolo === 'marketing';
@@ -3974,7 +4076,7 @@ function creaRigaSocioHtml(s) {
   const socioHid = 'socio_' + s.id;
   const storicoHtml = renderStoricoEsitiSocioHtml(esiti, s.id, puoModificare);
 
-  let cellStato, cellFase, cellData, cellRicontatto, cellEsiti;
+  let cellStato, cellFase, cellSettore, cellData, cellRicontatto, cellEsiti;
   const classeRic = classeRicontatto(s.dataRicontatto);
 
   if (puoModificare) {
@@ -3991,6 +4093,7 @@ function creaRigaSocioHtml(s) {
     }
     cellStato = '<select class="td-select" onchange="aggiornaCampoSocio(\'' + escapeJs(s.id) + '\',\'stato\',this.value)">' + opzStato.join('') + '</select>';
     cellFase  = '<select class="td-select" onchange="aggiornaCampoSocio(\'' + escapeJs(s.id) + '\',\'faseCliente\',this.value)">' + opzFase.join('') + '</select>';
+    cellSettore = '<select class="td-select" onchange="aggiornaCampoSocio(\'' + escapeJs(s.id) + '\',\'settore\',this.value)">' + opzioniSettoreHtml(s.settore) + '</select>';
     cellData  = '<input type="text" class="td-date-input" placeholder="gg/mm/aaaa" inputmode="numeric" maxlength="10"'
       + ' value="' + escapeHtml(formattaDataItaliana(s.ultimoContatto) || '') + '"'
       + ' oninput="mascheraDataInput(this)" onchange="salvaDataContattoSocio(this,\'' + escapeJs(s.id) + '\')">';
@@ -4003,6 +4106,7 @@ function creaRigaSocioHtml(s) {
   } else {
     cellStato = escapeHtml(s.stato) || '—';
     cellFase  = escapeHtml(s.faseCliente) || '—';
+    cellSettore = escapeHtml(s.settore) || '—';
     cellData  = escapeHtml(formattaDataItaliana(s.ultimoContatto)) || '—';
     cellRicontatto = s.dataRicontatto
       ? '<span class="td-ricontatto-testo ' + classeRic + '" title="' + escapeHtml(titoloRicontatto(s.dataRicontatto)) + '">' + escapeHtml(formattaDataItaliana(s.dataRicontatto)) + '</span>'
@@ -4028,7 +4132,7 @@ function creaRigaSocioHtml(s) {
   }
 
   /* Colspan identico a quello usato per i Contatti in BBC mode */
-  const colspan = 14 + (puoVedereCampiMarketing() ? 2 : 0);
+  const colspan = 15 + (puoVedereCampiMarketing() ? 2 : 0);
 
   /* Riga pannello esiti (sempre presente per permettere toggle) */
   const esitiPanel = '<tr id="esiti-row-socio-' + escapeHtml(s.id) + '" style="display:none;">'
@@ -4061,6 +4165,7 @@ function creaRigaSocioHtml(s) {
     + '<td>' + cellConsulente + '</td>'
     + '<td>' + cellStato + '</td>'
     + '<td>' + cellFase + '</td>'
+    + '<td>' + cellSettore + '</td>'
     + '<td>' + cellData + '</td>'
     + '<td>' + cellRicontatto + '</td>'
     + '<td>' + cellEsiti + '</td>'
@@ -4189,6 +4294,7 @@ function renderDatabase() {
   const filtroComune = normalizza(document.getElementById('dbFiltroComune').value);
   const filtroStato = document.getElementById('dbFiltroStato').value;
   const filtroFase = document.getElementById('dbFiltroFase').value;
+  const filtroSettore = document.getElementById('dbFiltroSettore').value;
   const filtroTesto = normalizza(document.getElementById('dbFiltroTesto').value);
   const filtroSoloAttiviDb = document.getElementById('dbFiltroClientiAttivi') && document.getElementById('dbFiltroClientiAttivi').checked;
 
@@ -4200,6 +4306,7 @@ function renderDatabase() {
   if (filtroComune) righe = righe.filter(c => normalizza(c._comuneMatch || c.comune).includes(filtroComune));
   if (filtroStato) righe = righe.filter(c => c.stato === filtroStato);
   if (filtroFase) righe = righe.filter(c => c.faseCliente === filtroFase);
+  if (filtroSettore) righe = righe.filter(c => filtroSettore === '__nessuno' ? !c.settore : c.settore === filtroSettore);
   if (filtroSoloAttiviDb) righe = righe.filter(c => c.clienteAttivo === true);
   if (filtroTesto) righe = righe.filter(c =>
     normalizza(c.ragioneSociale).includes(filtroTesto) || normalizza(c.referente).includes(filtroTesto));
@@ -4227,6 +4334,7 @@ function renderDatabase() {
     if (filtroNonAssegnati) sociDb = sociDb.filter(s => !s.consulente);
     if (filtroStato) sociDb = sociDb.filter(s => s.stato === filtroStato);
     if (filtroFase) sociDb = sociDb.filter(s => s.faseCliente === filtroFase);
+    if (filtroSettore) sociDb = sociDb.filter(s => filtroSettore === '__nessuno' ? !s.settore : s.settore === filtroSettore);
     // I Soci non hanno provincia/comune né la spunta "cliente attivo": con quei filtri attivi non vanno mostrati
     if (filtroProvincia || filtroComune || filtroSoloAttiviDb) sociDb = [];
     sociDbCount = sociDb.length;
@@ -4824,6 +4932,8 @@ function apriChiudiTuttoRiassunto(chiudi) {
 
 function renderRiassunto() {
   if (!puoVedereRiassunto()) return;
+  const btnReport = document.getElementById('btnInviaReportRiassunto');
+  if (btnReport) btnReport.style.display = puoVedereImpostazioni() ? '' : 'none';
   const wrap = document.getElementById('riassuntoWrap');
   if (sezioneCorrente === 'bbc') { renderRiassuntoBbc(wrap); return; }
 
@@ -5161,6 +5271,7 @@ function caricaImpostazioniUI() {
 
   document.getElementById('pwdSuperAdminEmailInput').value = SUPERADMIN_EMAIL;
   document.getElementById('pwdSuperAdminInput').value = '';
+  renderSezioneReportUI();
 }
 
 /* Con Firebase Authentication la password non è più leggibile da nessuna parte (nemmeno da
@@ -5577,6 +5688,18 @@ async function aggiornaCampoRiga(key, campo, valore) {
     return;
   }
 
+  // Registro per il report email (solo campi di gestione, solo se il valore è cambiato davvero)
+  if (riga) {
+    const sez = sezioneCorrente === 'bbc' ? 'bbc' : 'cf';
+    const nome = riga.ragioneSociale || riga.referente || key;
+    if (REPORT_CAMPI[campo] && valore !== vecchioValore) {
+      registraPerReport({ sezione: sez, key, nome, consulente: riga.consulente || '', tipo: 'campo', campo, da: vecchioValore, a: valore });
+    }
+    if (campiExtra.faseCliente) {
+      registraPerReport({ sezione: sez, key, nome, consulente: riga.consulente || '', tipo: 'campo', campo: 'faseCliente', da: '', a: campiExtra.faseCliente });
+    }
+  }
+
   /* Punto 5: sincronizzazione Cliente Fermo → Socio BBC collegato.
      Scatta sia in sezione BBC (modifica Contatto BBC) sia in sezione CF (modifica Cliente Fermo).
      La modifica su Firestore e in memoria del cliente CF è già avvenuta sopra (riga ~4347):
@@ -5940,10 +6063,21 @@ function aggiornafiltroFasiBbc() {
   });
 }
 
+/* Filtro Settore del Database: voci della lista + "Non indicato" per trovare i contatti ancora da classificare */
+function aggiornaFiltroSettori() {
+  const sel = document.getElementById('dbFiltroSettore');
+  if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Tutti</option><option value="__nessuno">Non indicato</option>'
+    + SETTORI.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  if (current === '__nessuno' || SETTORI.includes(current)) sel.value = current;
+}
+
 /* Aggiorna tutti i filtri di stato e fase con le liste dinamiche correnti */
 function aggiornaTuttiFiltriListeDinamiche() {
   aggiornafiltroStati();
   aggiornafiltroFasiBbc();
+  aggiornaFiltroSettori();
 }
 
 async function selezionaSezione(sezione) {
@@ -6191,16 +6325,16 @@ function esportaTuttiSociBbc() {
 
 /* Export tutti (soci + contatti) nella Database BBC */
 function esportaTuttiBbcDatabase() {
-  const header = ['Nome / Referente', 'Azienda / Rag.Soc.', 'Telefono', 'Email', 'Tipo', 'Consulente Assegnato', 'Da Ricontattare'];
+  const header = ['Nome / Referente', 'Azienda / Rag.Soc.', 'Telefono', 'Email', 'Tipo', 'Settore', 'Consulente Assegnato', 'Da Ricontattare'];
   const righe = [];
   /* Contatti */
   const contattiVis = applicaVisibilitaRuolo(bbcContatti);
   contattiVis.forEach(c => {
-    righe.push([c.referente || '', c.ragioneSociale || '', c.contatto || '', c.email || '', 'Lead/Contatto', c.consulente || '', formattaDataItaliana(c.dataRicontatto) || '']);
+    righe.push([c.referente || '', c.ragioneSociale || '', c.contatto || '', c.email || '', 'Lead/Contatto', c.settore || '', c.consulente || '', formattaDataItaliana(c.dataRicontatto) || '']);
   });
   /* Soci */
   vediTuttiSociBbcPerExport().forEach(s => {
-    righe.push([s.nome || '', s.azienda || '', s.telefono || '', s.email || '', 'Socio', s.consulente || '', formattaDataItaliana(s.dataRicontatto) || '']);
+    righe.push([s.nome || '', s.azienda || '', s.telefono || '', s.email || '', 'Socio', s.settore || '', s.consulente || '', formattaDataItaliana(s.dataRicontatto) || '']);
   });
   if (!righe.length) { showToast('Nessun record da esportare.'); return; }
   righe.sort((a, b) => (a[0] || '').localeCompare(b[0] || ''));
@@ -7456,6 +7590,9 @@ async function salvaEsito(key) {
        esiti): fare push senza controllo porterebbe a N+2. Il controllo giàPresente evita
        il duplicato in qualunque ordine arrivi il snapshot. */
     const contatto = getContattiCorrenti().find(c => c._key === key);
+    registraPerReport({ sezione: sezioneCorrente === 'bbc' ? 'bbc' : 'cf', key,
+      nome: contatto ? (contatto.ragioneSociale || contatto.referente || key) : key,
+      consulente: contatto ? (contatto.consulente || '') : '', tipo: 'esito', testo: nuovoEsito.testo });
     if (contatto) {
       if (!Array.isArray(contatto.esiti)) contatto.esiti = [];
       const giàPresente = contatto.esiti.some(e =>
@@ -7491,10 +7628,15 @@ async function salvaEsito(key) {
 
 async function aggiornaCampoSocio(socioId, campo, valore) {
   const socio = bbcSoci.find(s => s.id === socioId);
+  const vecchioValore = socio ? socio[campo] : undefined;
   if (socio) socio[campo] = valore;
   try {
     await CF_BBC_SOCI().doc(socioId).update({ [campo]: valore });
     showToast('Modifica salvata');
+    if (socio && REPORT_CAMPI[campo] && valore !== vecchioValore) {
+      registraPerReport({ sezione: 'socio', key: socioId, nome: [socio.nome, socio.azienda].filter(Boolean).join(' — ') || socioId,
+        consulente: socio.consulente || '', tipo: 'campo', campo, da: vecchioValore, a: valore });
+    }
   } catch(e) {
     console.error('[BBC Soci] Errore aggiornamento campo socio:', e);
     showToast('Errore di salvataggio. Riprova o ricarica la pagina.');
@@ -7575,6 +7717,9 @@ async function salvaEsitoSocio(socioId) {
     if (btnEl) btnEl.textContent = 'Esiti (' + esitiAggiornati.length + ')';
     textarea.value = '';
     showToast('Esito salvato');
+    registraPerReport({ sezione: 'socio', key: socioId,
+      nome: socio ? ([socio.nome, socio.azienda].filter(Boolean).join(' — ') || socioId) : socioId,
+      consulente: socio ? (socio.consulente || '') : '', tipo: 'esito', testo: nuovoEsito.testo });
   } catch(e) {
     console.error('[BBC Soci] Errore salvataggio esito socio:', e);
     errEl.textContent = 'Errore durante il salvataggio. Riprova.';
@@ -7726,8 +7871,250 @@ async function rimuoviStatoPartecipanteBbc(indice) {
 function renderGestioneListeDinamicheUI() {
   renderListaDinamicaStati();
   renderListaDinamicaFasiCf();
+  renderListaDinamicaSettori();
   renderListaDinamicaFasiBbc();
   renderListaDinamicaStatiBbcPartecipante();
+}
+
+/* ===================== REPORT AGGIORNAMENTI VIA EMAIL ===================== */
+const REPORT_DOMINI_AMMESSI = ['osmpartnerbologna.it', 'osmanagement.it']; // uguali allo script Google
+
+/* Annota una modifica o un esito nel registro (non blocca mai il salvataggio principale) */
+function registraPerReport(voce) {
+  const doc = Object.assign({ tsMs: Date.now(), autore: sessione ? (sessione.nome || sessione.email || '') : '' }, voce);
+  ['da', 'a'].forEach(k => { if (doc[k] === undefined || doc[k] === null) doc[k] = ''; });
+  CF_REPORT_LOG().add(doc).catch(e => console.warn('[Report] Annotazione non salvata:', e));
+}
+
+function formattaDataOraReport(ms) {
+  const d = new Date(ms);
+  const p = n => String(n).padStart(2, '0');
+  return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function valoreLeggibileReport(campo, v) {
+  if (campo === 'clienteAttivo') return v === true ? 'Sì' : (v === false ? 'No' : '');
+  if (campo === 'ultimoContatto' || campo === 'dataRicontatto') return formattaDataItaliana(v) || '';
+  return v == null ? '' : String(v);
+}
+
+/* Dati attuali del contatto (nome, consulente, stato...) per l'intestazione nella mail */
+function contattoAttualePerReport(sezione, key) {
+  if (sezione === 'socio') {
+    const s = bbcSoci.find(x => x.id === key);
+    return s ? { nome: [s.nome, s.azienda].filter(Boolean).join(' — '), consulente: s.consulente, stato: s.stato, faseCliente: s.faseCliente, settore: s.settore, ultimoContatto: s.ultimoContatto } : null;
+  }
+  const c = (sezione === 'bbc' ? bbcContatti : contatti).find(x => x._key === key);
+  return c ? { nome: c.ragioneSociale || c.referente, consulente: c.consulente, stato: c.stato, faseCliente: c.faseCliente, settore: c.settore, ultimoContatto: c.ultimoContatto } : null;
+}
+
+/* Raccoglie le voci successive all'ultimo invio e le raggruppa: consulente → contatto → voci */
+async function costruisciReport(adessoMs) {
+  const snap = await CF_REPORT_LOG().where('tsMs', '>', REPORT_ULTIMO_INVIO_MS).get();
+  const voci = snap.docs.map(d => d.data()).filter(v => v.tsMs <= adessoMs);
+
+  // Primo invio: il registro è appena nato, quindi si aggiungono gli esiti scritti negli ultimi 7 giorni
+  if (!REPORT_ULTIMO_INVIO_MS) {
+    const da = new Date(adessoMs - 7 * 86400000).toISOString().slice(0, 10);
+    const giaNelRegistro = new Set(voci.filter(v => v.tipo === 'esito').map(v => v.sezione + '|' + v.key + '|' + v.testo));
+    const aggiungi = (sezione, key, nome, consulente, esiti) => (esiti || []).forEach(e => {
+      if (!e || !e.data || e.data < da || giaNelRegistro.has(sezione + '|' + key + '|' + e.testo)) return;
+      voci.push({ sezione, key, nome, consulente: consulente || '', tipo: 'esito', testo: e.testo, autore: e.consulente || '', dataSoltanto: e.data,
+                  tsMs: new Date(e.data + 'T12:00:00').getTime() });
+    });
+    contatti.forEach(c => aggiungi('cf', c._key, c.ragioneSociale || c.referente, c.consulente, c.esiti));
+    bbcContatti.forEach(c => aggiungi('bbc', c._key, c.ragioneSociale || c.referente, c.consulente, c.esiti));
+    bbcSoci.forEach(s => aggiungi('socio', s.id, [s.nome, s.azienda].filter(Boolean).join(' — '), s.consulente, s.esiti));
+  }
+
+  const perConsulente = {};
+  voci.sort((a, b) => a.tsMs - b.tsMs).forEach(v => {
+    const attuale = contattoAttualePerReport(v.sezione, v.key);
+    const cons = (attuale && attuale.consulente) || v.consulente || 'Non assegnato';
+    const idC = v.sezione + '|' + v.key;
+    perConsulente[cons] = perConsulente[cons] || {};
+    if (!perConsulente[cons][idC]) {
+      perConsulente[cons][idC] = {
+        sezione: v.sezione, nome: (attuale && attuale.nome) || v.nome || v.key,
+        stato: attuale ? attuale.stato || '' : '', fase: attuale ? attuale.faseCliente || '' : '', settore: attuale ? attuale.settore || '' : '',
+        ultimoContatto: attuale ? formattaDataItaliana(attuale.ultimoContatto) || '' : '', voci: []
+      };
+    }
+    perConsulente[cons][idC].voci.push(v.tipo === 'esito'
+      ? { tipo: 'esito', quando: v.dataSoltanto ? formattaDataItaliana(v.dataSoltanto) : formattaDataOraReport(v.tsMs), autore: v.autore || '', testo: v.testo || '' }
+      : { tipo: 'campo', quando: formattaDataOraReport(v.tsMs), autore: v.autore || '', campo: REPORT_CAMPI[v.campo] || v.campo,
+          da: valoreLeggibileReport(v.campo, v.da), a: valoreLeggibileReport(v.campo, v.a) });
+  });
+
+  const nomi = Object.keys(perConsulente).sort((a, b) => a === 'Non assegnato' ? 1 : b === 'Non assegnato' ? -1 : a.localeCompare(b));
+  const consulenti = nomi.map(n => ({
+    nome: n,
+    contatti: Object.values(perConsulente[n]).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''))
+  }));
+  return { consulenti, totale: voci.length };
+}
+
+async function inviaReportAggiornamenti(btn) {
+  if (!puoVedereImpostazioni()) return;
+  if (!REPORT_CODICE) { showToast('Manca il codice dello script: impostalo in Impostazioni → Report aggiornamenti.'); return; }
+  if (!REPORT_DESTINATARI.length) { showToast('Nessun destinatario: aggiungine almeno uno in Impostazioni.'); return; }
+  const testoBtn = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Preparazione…'; }
+  try {
+    const adesso = Date.now();
+    const rep = await costruisciReport(adesso);
+    if (!rep.totale) {
+      showToast(REPORT_ULTIMO_INVIO_MS ? 'Nessun aggiornamento dal ' + formattaDataOraReport(REPORT_ULTIMO_INVIO_MS) + ': niente da inviare.' : 'Nessun aggiornamento da inviare.');
+      return;
+    }
+    const periodo = REPORT_ULTIMO_INVIO_MS
+      ? 'dal ' + formattaDataOraReport(REPORT_ULTIMO_INVIO_MS) + ' al ' + formattaDataOraReport(adesso)
+      : 'primo report: ultimi 7 giorni, fino al ' + formattaDataOraReport(adesso);
+    const nContatti = rep.consulenti.reduce((t, c) => t + c.contatti.length, 0);
+    if (!confirm('Inviare il report (' + periodo + ')?\n\n' + rep.totale + ' aggiornamenti su ' + nContatti + ' contatti di ' + rep.consulenti.length + ' consulenti.\n\nDestinatari:\n' + REPORT_DESTINATARI.join('\n'))) return;
+    if (btn) btn.textContent = 'Invio in corso…';
+    const r = await fetch(REPORT_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ azione: 'report-contatti', codice: REPORT_CODICE, destinatari: REPORT_DESTINATARI, periodo, consulenti: rep.consulenti })
+    });
+    const esito = await r.json();
+    if (!esito.ok) throw new Error(esito.messaggio || 'invio non riuscito');
+    // Solo a invio riuscito si sposta il segnaposto: il prossimo report riparte da qui
+    const info = { quando: formattaDataOraReport(adesso), da: sessione ? (sessione.nome || sessione.email || '') : '', voci: rep.totale, destinatari: REPORT_DESTINATARI.slice() };
+    await CF_DOC_PATH().update({ reportUltimoInvioMs: adesso, reportUltimoInvio: info });
+    REPORT_ULTIMO_INVIO_MS = adesso;
+    cfState.reportUltimoInvio = info;
+    renderSezioneReportUI();
+    showToast('Report inviato: ' + rep.totale + ' aggiornamenti a ' + REPORT_DESTINATARI.length + ' destinatari.');
+  } catch (e) {
+    console.error('[Report] Errore invio:', e);
+    showToast('Report NON inviato: ' + (e.message || e) + '. Il prossimo invio includerà comunque questi aggiornamenti.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = testoBtn; }
+  }
+}
+
+function renderSezioneReportUI() {
+  const wrap = document.getElementById('listaDestinatariReport');
+  if (wrap) {
+    wrap.innerHTML = REPORT_DESTINATARI.length
+      ? REPORT_DESTINATARI.map((m, i) =>
+          `<span class="badge" style="background:var(--fucsia-badge-bg);color:var(--fucsia-dark);border:1px solid var(--fucsia-border);padding:5px 10px;font-size:0.8rem;">`
+          + `${escapeHtml(m)}<span style="cursor:pointer;margin-left:6px;opacity:0.65;font-size:0.9em;" title="Escludi" onclick="rimuoviDestinatarioReport(${i})">✕</span></span>`).join('')
+      : '<span style="color:var(--testo-muted);font-size:0.83rem;">Nessun destinatario.</span>';
+  }
+  const codiceEl = document.getElementById('codiceReportInput');
+  if (codiceEl && document.activeElement !== codiceEl) codiceEl.value = REPORT_CODICE;
+  const infoEl = document.getElementById('infoUltimoReport');
+  if (infoEl) {
+    const u = cfState.reportUltimoInvio;
+    infoEl.textContent = REPORT_ULTIMO_INVIO_MS
+      ? 'Ultimo invio: ' + formattaDataOraReport(REPORT_ULTIMO_INVIO_MS) + (u && u.da ? ' da ' + u.da : '') + (u && u.voci ? ' — ' + u.voci + ' aggiornamenti' : '') + '. Il prossimo report conterrà solo quello che è successo dopo.'
+      : 'Nessun report inviato finora. Il primo report conterrà le modifiche registrate da oggi e gli esiti degli ultimi 7 giorni.';
+  }
+}
+
+async function aggiungiDestinatarioReport() {
+  if (!puoVedereImpostazioni()) return;
+  const el = document.getElementById('nuovoDestinatarioReport');
+  const val = (el ? el.value : '').trim().toLowerCase();
+  const m = /^[^\s@]+@([^\s@]+\.[^\s@]+)$/.exec(val);
+  if (!m) { showToast('Indirizzo email non valido.'); return; }
+  if (!REPORT_DOMINI_AMMESSI.includes(m[1])) { showToast('Per sicurezza sono ammessi solo indirizzi @' + REPORT_DOMINI_AMMESSI.join(' o @') + '.'); return; }
+  if (REPORT_DESTINATARI.includes(val)) { showToast('Indirizzo già presente.'); return; }
+  const prec = REPORT_DESTINATARI.slice();
+  REPORT_DESTINATARI = [...REPORT_DESTINATARI, val];
+  try {
+    await CF_DOC_PATH().update({ reportDestinatari: REPORT_DESTINATARI });
+    if (el) el.value = '';
+    renderSezioneReportUI();
+    showToast(val + ' aggiunto ai destinatari del report.');
+  } catch (e) { REPORT_DESTINATARI = prec; showToast('Errore salvataggio. Riprova.'); }
+}
+
+async function rimuoviDestinatarioReport(indice) {
+  if (!puoVedereImpostazioni()) return;
+  const val = REPORT_DESTINATARI[indice];
+  if (!val || !confirm('Escludere ' + val + ' dai destinatari del report?')) return;
+  const prec = REPORT_DESTINATARI.slice();
+  REPORT_DESTINATARI = REPORT_DESTINATARI.filter((_, i) => i !== indice);
+  try {
+    await CF_DOC_PATH().update({ reportDestinatari: REPORT_DESTINATARI });
+    renderSezioneReportUI();
+    showToast(val + ' escluso dal report.');
+  } catch (e) { REPORT_DESTINATARI = prec; showToast('Errore salvataggio. Riprova.'); }
+}
+
+async function salvaCodiceReport() {
+  if (!puoVedereImpostazioni()) return;
+  const val = (document.getElementById('codiceReportInput').value || '').trim();
+  try {
+    await CF_DOC_PATH().update({ reportCodice: val });
+    REPORT_CODICE = val;
+    showToast('Codice salvato.');
+  } catch (e) { showToast('Errore salvataggio. Riprova.'); }
+}
+
+/* ===================== SETTORI ===================== */
+function renderListaDinamicaSettori() {
+  const wrap = document.getElementById('listaDinamicaSettori');
+  if (!wrap) return;
+  if (!SETTORI.length) {
+    wrap.innerHTML = '<span style="color:var(--testo-muted);font-size:0.83rem;">Nessun settore definito.</span>';
+    return;
+  }
+  wrap.innerHTML = SETTORI.map((s, i) =>
+    `<span class="badge" style="background:var(--fucsia-badge-bg);color:var(--fucsia-dark);border:1px solid var(--fucsia-border);padding:5px 10px;font-size:0.8rem;">`
+    + `${escapeHtml(s)}`
+    + `<span style="cursor:pointer;margin-left:6px;opacity:0.65;font-size:0.9em;" title="Rimuovi" onclick="rimuoviSettore(${i})">✕</span>`
+    + `</span>`).join('');
+}
+
+async function aggiungiSettore() {
+  if (!puoVedereImpostazioni()) return;
+  const inputEl = document.getElementById('nuovoSettoreInput');
+  const val = inputEl ? inputEl.value.trim() : '';
+  if (!val) { showToast('Inserisci il nome del nuovo settore.'); if (inputEl) inputEl.focus(); return; }
+  if (SETTORI.some(s => normalizza(s) === normalizza(val))) { showToast('Questo settore esiste già.'); return; }
+  const precedenti = SETTORI.slice();
+  SETTORI = [...SETTORI, val];
+  try {
+    await CF_DOC_PATH().update({ settori: SETTORI });
+    if (inputEl) inputEl.value = '';
+    aggiornaTuttiFiltriListeDinamiche();
+    renderGestioneListeDinamicheUI();
+    showToast('Settore "' + val + '" aggiunto.');
+  } catch(e) {
+    console.error('[CF] Errore aggiunta settore:', e);
+    showToast('Errore salvataggio. Riprova.');
+    SETTORI = precedenti;
+  }
+}
+
+async function rimuoviSettore(indice) {
+  if (!puoVedereImpostazioni()) return;
+  const val = SETTORI[indice];
+  if (!val) return;
+  const cfUso = contatti.filter(c => c.settore === val).length;
+  const bbcUso = bbcContatti.filter(c => c.settore === val).length + bbcSoci.filter(s => s.settore === val).length;
+  const totUso = cfUso + bbcUso;
+  const msg = totUso > 0
+    ? `Il settore "${val}" è ancora usato da ${totUso} contatt${totUso > 1 ? 'i' : 'o'} (${cfUso} CF + ${bbcUso} BBC).\n\nRimuoverlo non cancella i dati: il valore resterà sui contatti ma non sarà più selezionabile nei menu.\n\nProcedere?`
+    : `Rimuovere il settore "${val}"?`;
+  if (!confirm(msg)) return;
+  const precedenti = SETTORI.slice();
+  SETTORI = SETTORI.filter((_, i) => i !== indice);
+  try {
+    await CF_DOC_PATH().update({ settori: SETTORI });
+    aggiornaTuttiFiltriListeDinamiche();
+    renderGestioneListeDinamicheUI();
+    showToast('Settore "' + val + '" rimosso.');
+  } catch(e) {
+    console.error('[CF] Errore rimozione settore:', e);
+    showToast('Errore salvataggio. Riprova.');
+    SETTORI = precedenti;
+  }
 }
 
 async function aggiungiStatoDinamico() {
