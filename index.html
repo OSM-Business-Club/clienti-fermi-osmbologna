@@ -2535,7 +2535,7 @@
       <div class="settings-label" style="margin-bottom:6px;">Report aggiornamenti via email</div>
       <div class="settings-hint" style="margin-top:0; margin-bottom:16px;">
         Con il pulsante <b>📧 Invia report</b> parte una mail con, per ogni consulente, i contatti gestiti (Clienti Fermi e Business Club):
-        cambi di stato, fase e settore, esiti scritti e ultimo contatto. Ogni report contiene <b>solo le novità</b> rispetto a quello precedente.
+        cambi di stato, fase e settore, esiti scritti e ultimo contatto degli <b>ultimi 7 giorni</b>. Puoi reinviarlo quando vuoi.
       </div>
       <div class="settings-label" style="margin-bottom:8px;">Destinatari</div>
       <div id="listaDestinatariReport" style="display:flex;flex-wrap:wrap;gap:8px;min-height:36px;margin-bottom:12px;align-items:center;"></div>
@@ -2659,7 +2659,7 @@
       </div>
     </div>
     <div class="riassunto-print-btn-wrap">
-      <button class="btn btn-primary" id="btnInviaReportRiassunto" style="display:none;" onclick="inviaReportAggiornamenti(this)" title="Invia per email gli aggiornamenti dall'ultimo report">📧 Invia report</button>
+      <button class="btn btn-primary" id="btnInviaReportRiassunto" style="display:none;" onclick="inviaReportAggiornamenti(this)" title="Invia per email esiti e modifiche degli ultimi 7 giorni">📧 Invia report</button>
       <button class="btn btn-outline" onclick="apriChiudiTuttoRiassunto(true)">▸ Chiudi tutti</button>
       <button class="btn btn-outline" onclick="apriChiudiTuttoRiassunto(false)">▾ Apri tutti</button>
       <button class="btn btn-outline" onclick="window.print()">🖨️ Stampa Riassunto</button>
@@ -2988,8 +2988,8 @@ let orgEditingId    = null; // ID nodo in modifica; null = modalità aggiungi
 
 /* ===================== REPORT AGGIORNAMENTI VIA EMAIL =====================
    Ogni modifica a Stato/Fase/Settore/date/consulente e ogni esito scritto (CF, BBC, Soci BBC)
-   viene annotato in "registro-report". Il pulsante "Invia report" spedisce solo le voci
-   successive all'invio precedente (reportUltimoInvioMs nel documento principale).
+   viene annotato in "registro-report". Il pulsante "Invia report" spedisce le voci degli
+   ultimi 7 giorni e si può premere quante volte si vuole.
    La mail parte dallo script Google di l.gorgo@ (stesso script delle iscrizioni del sito Business Club),
    che accetta solo richieste con il codice segreto salvato in Impostazioni. */
 const CF_REPORT_LOG = () => db.collection('portali').doc('clienti-fermi').collection('registro-report');
@@ -7908,14 +7908,17 @@ function contattoAttualePerReport(sezione, key) {
   return c ? { nome: c.ragioneSociale || c.referente, consulente: c.consulente, stato: c.stato, faseCliente: c.faseCliente, settore: c.settore, ultimoContatto: c.ultimoContatto } : null;
 }
 
-/* Raccoglie le voci successive all'ultimo invio e le raggruppa: consulente → contatto → voci */
+/* Raccoglie esiti e modifiche degli ultimi 7 giorni e li raggruppa: consulente → contatto → voci.
+   Il report si può reinviare quando si vuole: quello che ha più di 7 giorni non compare più. */
+const REPORT_GIORNI = 7;
 async function costruisciReport(adessoMs) {
-  const snap = await CF_REPORT_LOG().where('tsMs', '>', REPORT_ULTIMO_INVIO_MS).get();
+  const inizioMs = adessoMs - REPORT_GIORNI * 86400000;
+  const snap = await CF_REPORT_LOG().where('tsMs', '>', inizioMs).get();
   const voci = snap.docs.map(d => d.data()).filter(v => v.tsMs <= adessoMs);
 
-  // Primo invio: il registro è appena nato, quindi si aggiungono gli esiti scritti negli ultimi 7 giorni
-  if (!REPORT_ULTIMO_INVIO_MS) {
-    const da = new Date(adessoMs - 7 * 86400000).toISOString().slice(0, 10);
+  // Esiti salvati sui contatti negli ultimi 7 giorni (anche quelli scritti prima che esistesse il registro)
+  {
+    const da = new Date(inizioMs).toISOString().slice(0, 10);
     const giaNelRegistro = new Set(voci.filter(v => v.tipo === 'esito').map(v => v.sezione + '|' + v.key + '|' + v.testo));
     const aggiungi = (sezione, key, nome, consulente, esiti) => (esiti || []).forEach(e => {
       if (!e || !e.data || e.data < da || giaNelRegistro.has(sezione + '|' + key + '|' + e.testo)) return;
@@ -7963,15 +7966,12 @@ async function inviaReportAggiornamenti(btn) {
   try {
     const adesso = Date.now();
     const rep = await costruisciReport(adesso);
-    if (!rep.totale) {
-      showToast(REPORT_ULTIMO_INVIO_MS ? 'Nessun aggiornamento dal ' + formattaDataOraReport(REPORT_ULTIMO_INVIO_MS) + ': niente da inviare.' : 'Nessun aggiornamento da inviare.');
-      return;
-    }
-    const periodo = REPORT_ULTIMO_INVIO_MS
-      ? 'dal ' + formattaDataOraReport(REPORT_ULTIMO_INVIO_MS) + ' al ' + formattaDataOraReport(adesso)
-      : 'primo report: ultimi 7 giorni, fino al ' + formattaDataOraReport(adesso);
+    const periodo = 'ultimi ' + REPORT_GIORNI + ' giorni: dal ' + formattaDataOraReport(adesso - REPORT_GIORNI * 86400000) + ' al ' + formattaDataOraReport(adesso);
     const nContatti = rep.consulenti.reduce((t, c) => t + c.contatti.length, 0);
-    if (!confirm('Inviare il report (' + periodo + ')?\n\n' + rep.totale + ' aggiornamenti su ' + nContatti + ' contatti di ' + rep.consulenti.length + ' consulenti.\n\nDestinatari:\n' + REPORT_DESTINATARI.join('\n'))) return;
+    const riepilogo = rep.totale
+      ? rep.totale + ' aggiornamenti su ' + nContatti + ' contatti di ' + rep.consulenti.length + ' consulenti.'
+      : 'Nessun aggiornamento negli ultimi ' + REPORT_GIORNI + ' giorni: la mail lo segnalerà.';
+    if (!confirm('Inviare il report (' + periodo + ')?\n\n' + riepilogo + '\n\nDestinatari:\n' + REPORT_DESTINATARI.join('\n'))) return;
     if (btn) btn.textContent = 'Invio in corso…';
     const r = await fetch(REPORT_SCRIPT_URL, {
       method: 'POST',
@@ -7980,7 +7980,7 @@ async function inviaReportAggiornamenti(btn) {
     });
     const esito = await r.json();
     if (!esito.ok) throw new Error(esito.messaggio || 'invio non riuscito');
-    // Solo a invio riuscito si sposta il segnaposto: il prossimo report riparte da qui
+    // Annota solo quando è partito l'ultimo report (informativo: non cambia il contenuto dei prossimi)
     const info = { quando: formattaDataOraReport(adesso), da: sessione ? (sessione.nome || sessione.email || '') : '', voci: rep.totale, destinatari: REPORT_DESTINATARI.slice() };
     await CF_DOC_PATH().update({ reportUltimoInvioMs: adesso, reportUltimoInvio: info });
     REPORT_ULTIMO_INVIO_MS = adesso;
@@ -7989,7 +7989,7 @@ async function inviaReportAggiornamenti(btn) {
     showToast('Report inviato: ' + rep.totale + ' aggiornamenti a ' + REPORT_DESTINATARI.length + ' destinatari.');
   } catch (e) {
     console.error('[Report] Errore invio:', e);
-    showToast('Report NON inviato: ' + (e.message || e) + '. Il prossimo invio includerà comunque questi aggiornamenti.');
+    showToast('Report NON inviato: ' + (e.message || e) + '. Riprova tra poco.');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = testoBtn; }
   }
@@ -8009,9 +8009,8 @@ function renderSezioneReportUI() {
   const infoEl = document.getElementById('infoUltimoReport');
   if (infoEl) {
     const u = cfState.reportUltimoInvio;
-    infoEl.textContent = REPORT_ULTIMO_INVIO_MS
-      ? 'Ultimo invio: ' + formattaDataOraReport(REPORT_ULTIMO_INVIO_MS) + (u && u.da ? ' da ' + u.da : '') + (u && u.voci ? ' — ' + u.voci + ' aggiornamenti' : '') + '. Il prossimo report conterrà solo quello che è successo dopo.'
-      : 'Nessun report inviato finora. Il primo report conterrà le modifiche registrate da oggi e gli esiti degli ultimi 7 giorni.';
+    infoEl.textContent = 'Ogni report contiene esiti e modifiche degli ultimi ' + REPORT_GIORNI + ' giorni e si può reinviare quando vuoi.'
+      + (REPORT_ULTIMO_INVIO_MS ? ' Ultimo invio: ' + formattaDataOraReport(REPORT_ULTIMO_INVIO_MS) + (u && u.da ? ' da ' + u.da : '') + (u && u.voci != null ? ' — ' + u.voci + ' aggiornamenti.' : '.') : '');
   }
 }
 
